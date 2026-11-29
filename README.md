@@ -30,7 +30,7 @@ Where should you place one facility (say, an ambulance station) on a road networ
 
 ## Interactive app
 Build your own road network and find the best spot yourself: everything is in [`app/`](app/).
-**Try it at:** https://andrujsha-bot.github.io/graph-placement/app/
+**Try it at:** https://andrii-chyrva.github.io/graph-placement/app/
 
 ![Graph Placement app](app/screenshot.png)
 
