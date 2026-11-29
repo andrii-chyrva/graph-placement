@@ -41,6 +41,6 @@ Open `graph_placement.ipynb` in Google Colab, then click Runtime → Run all.
 This started as my IB Mathematics Extended Essay. My original idea was pursuit: how a drone could track and reach a moving target through a road network. Once I started researching it, the maths turned out to be far beyond my level, because as the target is moving, the shortest route is changing. Before starting the essay, my teacher recommended those who were doing the EE in math, to not go too much out of syllabus. So I kept the core of the idea, shortest paths on weighted graphs, and turned it into a problem I could solve fully, which is where to place a fixed point so it serves the whole network best.
 
 ## How it was built
-Python (NumPy, Matplotlib). Written with step-by-step guidance from an AI assistant (Claude). I ran every step myself and checked it against my own hand calculations.
+Python (NumPy, Matplotlib). Written with guidance from an AI assistant. I ran every step myself and checked it against my own hand calculations.
 
 Andrii Chyrva · 2026
