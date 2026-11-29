@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build a road network and find the best spot for a facility. Based on my IB Mathematics Extended Essay.">
+  <title>Graph Placement</title>
+  <style>
+    body { background: white; font-family: Arial, sans-serif; }
+    button { border-radius: 0; border: 1px solid black; background: white; padding: 6px 12px; cursor: pointer; }
+    canvas { border: 1px solid black; }
+  </style>
+</head>
+<body>
+  <h1>Graph Placement</h1>
+  <button id="eeBtn">My EE graph</button>
+  <button id="randomBtn">Random map</button>
+  <button id="clearBtn">Clear</button>
+  <br><br>
+  k (importance of distant towns) = <span id="kValue">5.0</span>
+  <input type="range" id="kSlider" min="1" max="20" step="0.1" value="5">
+  <button id="findBtn">Find best spot</button>
+  <br><br>
+  <canvas id="map" width="800" height="400"></canvas>
+  <pre id="result">Press "Find best spot".</pre>
+  <pre id="info"></pre>
+  <p>Based on my IB Mathematics Extended Essay. </p>
+
+  <script>
+    const canvas = document.getElementById("map");
+    const ctx = canvas.getContext("2d");
+
+    const RADIUS = 20;   // size of a town circle
+    const SCALE = 50;    // 50 pixels = 1 unit of length (one grid square)
+
+    let towns = [];      // each town: { name: "A", x: 120, y: 80 }
+    let roads = [];      // each road: { a: "A", b: "B" }
+    let selected = null; // the first town you clicked when making a road
+    let infoTown = null; // the town whose shortest distances are shown below the map
+    let k = 5;           // how much far-away towns matter
+    let best = null;     // the best spot P once it has been found
+
+    function nextName() {
+      return String.fromCharCode(65 + towns.length);
+    }
+
+    function getTown(name) {
+      return towns.find(t => t.name === name);
+    }
+
+    function townAt(x, y) {
+      for (const t of towns) {
+        if (Math.hypot(t.x - x, t.y - y) < RADIUS) return t;
+      }
+      return null;
+    }
+
+    function tooClose(x, y) {
+      for (const t of towns) {
+        if (Math.hypot(t.x - x, t.y - y) < 2 * RADIUS) return true;
+      }
+      return false;
+    }
+
+    function roadLength(road) {
+      if (road.length !== undefined) return road.length;   // fixed length (EE graph)
+      const A = getTown(road.a);
+      const B = getTown(road.b);
+      const pixels = Math.hypot(A.x - B.x, A.y - B.y);
+      return Math.round(pixels / SCALE * 10) / 10;   // in grid squares, 1 decimal
+    }
+
+    function toggleRoad(a, b) {
+      const i = roads.findIndex(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+      if (i === -1) roads.push({ a: a, b: b });   // no road yet: add it
+      else roads.splice(i, 1);                     // already a road: remove it
+    }
+
+    // ---- Dijkstra: shortest distance from one town to every town ----
+    function dijkstra(source) {
+      const dist = {};
+      const prev = {};
+      const visited = new Set();
+      for (const t of towns) {
+        dist[t.name] = Infinity;   // "Undefined" in my Table 1
+        prev[t.name] = null;
+      }
+      dist[source] = 0;
+
+      while (visited.size < towns.length) {
+        // 1. pick the closest town that isn't visited yet
+        let current = null;
+        for (const t of towns) {
+          if (!visited.has(t.name) && (current === null || dist[t.name] < dist[current])) current = t.name;
+        }
+        if (dist[current] === Infinity) break;   // the rest can't be reached
+        visited.add(current);
+
+        // 2. check its neighbours: is going through `current` shorter?
+        for (const r of roads) {
+          let neighbour = null;
+          if (r.a === current) neighbour = r.b;
+          if (r.b === current) neighbour = r.a;
+          if (neighbour === null) continue;
+          const newDist = dist[current] + roadLength(r);
+          if (newDist < dist[neighbour]) {
+            dist[neighbour] = newDist;
+            prev[neighbour] = current;
+          }
+        }
+      }
+      return { dist: dist, prev: prev };
+    }
+
+    function showDistances() {
+      const info = document.getElementById("info");
+      if (infoTown === null || !getTown(infoTown)) {
+        info.textContent = "Click a town to see the shortest distances from it.";
+        return;
+      }
+      const result = dijkstra(infoTown);
+      let text = "Shortest distances from " + infoTown + " (Dijkstra)\n\n";
+      text += "Town   Distance   Previous town\n";
+      for (const t of towns) {
+        const d = result.dist[t.name];
+        const shown = (d === Infinity) ? "can't reach" : d.toFixed(1);
+        text += t.name.padEnd(7) + shown.padEnd(11) + (result.prev[t.name] || "-") + "\n";
+      }
+      info.textContent = text;
+    }
+
+    // ---- the best spot P (the core of my EE) ----
+    // P can be anywhere on any road. For each road a-b and each position x along it,
+    // the distance from P to a town N is min(x + D(a,N), L - x + D(b,N)),
+    // and the score is S = sum of (distance to every town)^k. The smallest S wins.
+    function findBestSpot() {
+      if (towns.length < 2 || roads.length === 0) {
+        return { error: "Add at least two towns and one road first." };
+      }
+      // shortest distances from every town (Dijkstra from each one)
+      const D = {};
+      for (const t of towns) D[t.name] = dijkstra(t.name).dist;
+      for (const t of towns) {
+        if (D[towns[0].name][t.name] === Infinity) {
+          return { error: "Town " + t.name + " can't be reached. Connect every town first." };
+        }
+      }
+
+      let bestSpot = null;
+      for (const r of roads) {
+        const L = roadLength(r);
+        const steps = Math.round(L * 1000);          // test a position every 0.001
+        for (let i = 0; i <= steps; i++) {
+          const x = L * i / steps;
+          let S = 0;
+          for (const t of towns) {
+            const d = Math.min(x + D[r.a][t.name], L - x + D[r.b][t.name]);
+            S += Math.pow(d, k);
+          }
+          if (bestSpot === null || S < bestSpot.S) {
+            bestSpot = { road: r, x: x, L: L, S: S };
+          }
+        }
+      }
+      // distance from P to each town, for the table
+      bestSpot.trips = towns.map(t => ({
+        name: t.name,
+        d: Math.min(bestSpot.x + D[bestSpot.road.a][t.name], bestSpot.L - bestSpot.x + D[bestSpot.road.b][t.name])
+      }));
+      return bestSpot;
+    }
+
+    function describeSpot(b) {
+      if (b.x < 0.0005) return "at town " + b.road.a;
+      if (b.L - b.x < 0.0005) return "at town " + b.road.b;
+      return "on road " + b.road.a + "-" + b.road.b + ", " + b.x.toFixed(3) + " from " + b.road.a;
+    }
+
+    function spotPixels(b) {
+      const A = getTown(b.road.a);
+      const B = getTown(b.road.b);
+      const t = b.x / b.L;                           // how far along the road (0 to 1)
+      return { x: A.x + t * (B.x - A.x), y: A.y + t * (B.y - A.y) };
+    }
+
+    function showResult() {
+      const box = document.getElementById("result");
+      if (best === null) { box.textContent = 'Press "Find best spot".'; return; }
+      if (best.error) { box.textContent = best.error; return; }
+      const S = best.S > 1e9 ? best.S.toExponential(3) : best.S.toFixed(3);
+      let text = "Best spot for k = " + k.toFixed(1) + ": P is " + describeSpot(best) + "\n";
+      text += "Score S = " + S + "\n\n";
+      text += "Town   Distance from P\n";
+      const sorted = [...best.trips].sort((p, q) => q.d - p.d);   // farthest first
+      for (const trip of sorted) text += trip.name.padEnd(7) + trip.d.toFixed(3) + "\n";
+      box.textContent = text;
+    }
+
+    function update() {          // re-run the search if P is already on the map
+      if (best !== null) best = findBestSpot();
+      draw();
+    }
+
+    // ---- random map ----
+    function linesCross(p1, p2, p3, p4) {
+      const side = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+      return side(p1, p2, p3) * side(p1, p2, p4) < 0 && side(p3, p4, p1) * side(p3, p4, p2) < 0;
+    }
+
+    function randomMap(count) {
+      towns = [];
+      roads = [];
+      let tries = 0;
+      while (towns.length < count && tries < 5000) {
+        tries++;
+        const x = 40 + Math.random() * (canvas.width - 80);
+        const y = 40 + Math.random() * (canvas.height - 80);
+        if (towns.every(t => Math.hypot(t.x - x, t.y - y) > 90)) {
+          towns.push({ name: nextName(), x: Math.round(x), y: Math.round(y) });
+        }
+      }
+      // 1. connect everything with the shortest possible set of roads (no crossings, all reachable)
+      const connected = [towns[0]];
+      while (connected.length < towns.length) {
+        let pick = null;
+        for (const a of connected) {
+          for (const b of towns) {
+            if (connected.includes(b)) continue;
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (pick === null || d < pick.d) pick = { a: a, b: b, d: d };
+          }
+        }
+        connected.push(pick.b);
+        roads.push({ a: pick.a.name, b: pick.b.name });
+      }
+      // 2. add some extra short roads that don't cross existing ones
+      for (const a of towns) {
+        for (const b of towns) {
+          if (a.name >= b.name || Math.random() < 0.5) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y) > 250) continue;
+          if (roads.some(r => (r.a === a.name && r.b === b.name) || (r.a === b.name && r.b === a.name))) continue;
+          const crosses = roads.some(r => {
+            if ([r.a, r.b].includes(a.name) || [r.a, r.b].includes(b.name)) return false;
+            return linesCross(a, b, getTown(r.a), getTown(r.b));
+          });
+          if (!crosses) roads.push({ a: a.name, b: b.name });
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // grid: one square = 1 unit
+      ctx.strokeStyle = "#eeeeee";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += SCALE) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += SCALE) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // roads (drawn first so towns sit on top)
+      ctx.strokeStyle = "gray";
+      ctx.lineWidth = 2;
+      for (const r of roads) {
+        const A = getTown(r.a);
+        const B = getTown(r.b);
+        ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+        ctx.fillStyle = "black";
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(roadLength(r).toFixed(1), (A.x + B.x) / 2, (A.y + B.y) / 2 - 8);
+      }
+
+      // towns
+      for (const t of towns) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, RADIUS, 0, 2 * Math.PI);
+        ctx.fillStyle = "white";
+        ctx.fill();
+        ctx.strokeStyle = (t === selected) ? "blue" : "black";
+        ctx.lineWidth = (t === selected) ? 3 : 1;
+        ctx.stroke();
+        ctx.fillStyle = "red";
+        ctx.font = "14px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(t.name, t.x, t.y);
+      }
+
+      // the best spot P
+      if (best !== null && !best.error) {
+        const p = spotPixels(best);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, RADIUS + 8, 0, 2 * Math.PI);   // red ring, visible even on top of a town
+        ctx.strokeStyle = "red";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI);            // red dot in the middle
+        ctx.fillStyle = "red";
+        ctx.fill();
+        ctx.font = "bold 16px Arial";
+        ctx.fillText("P", p.x + RADIUS + 14, p.y - RADIUS - 6);
+      }
+      showDistances();
+      showResult();
+    }
+
+    // ---- dragging towns ----
+    let dragging = null;   // the town being dragged
+    let dragStart = null;  // where the mouse went down
+    let wasDragged = false;
+
+    canvas.addEventListener("mousedown", (event) => {
+      dragging = townAt(event.offsetX, event.offsetY);
+      dragStart = { x: event.offsetX, y: event.offsetY };
+      wasDragged = false;
+    });
+
+    canvas.addEventListener("mousemove", (event) => {
+      if (dragging === null) return;
+      const dx = event.offsetX - dragStart.x;
+      const dy = event.offsetY - dragStart.y;
+      if (Math.hypot(dx, dy) > 4) wasDragged = true;   // ignore tiny wobbles
+      if (wasDragged) {
+        dragging.x = Math.min(canvas.width - RADIUS, Math.max(RADIUS, event.offsetX));
+        dragging.y = Math.min(canvas.height - RADIUS, Math.max(RADIUS, event.offsetY));
+        selected = null;
+        for (const r of roads) {
+          if (r.a === dragging.name || r.b === dragging.name) delete r.length;   // moved: use drawn length again
+        }
+        update();
+      }
+    });
+
+    canvas.addEventListener("mouseup", () => {
+      dragging = null;
+    });
+
+    canvas.addEventListener("click", (event) => {
+      if (wasDragged) { wasDragged = false; return; }  // a drag is not a click
+      const x = event.offsetX;
+      const y = event.offsetY;
+      const clicked = townAt(x, y);
+      if (clicked !== null) infoTown = clicked.name;
+
+      if (clicked === null) {
+        if (tooClose(x, y)) return;                     // too close to another town: ignore
+        towns.push({ name: nextName(), x: x, y: y });   // empty space: new town
+        selected = null;
+      } else if (selected === null) {
+        selected = clicked;                             // first town: remember it
+      } else if (selected === clicked) {
+        selected = null;                                // same town again: cancel
+      } else {
+        toggleRoad(selected.name, clicked.name);        // second town: road on/off
+        selected = null;
+      }
+      update();
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      towns = [];
+      roads = [];
+      selected = null;
+      infoTown = null;
+      best = null;
+      draw();
+    });
+
+    // ---- my EE graph (Fig. 1), with the exact road lengths from the essay ----
+    document.getElementById("eeBtn").addEventListener("click", () => {
+      const spots = { A: [1.1, 2.45], B: [3, 3], C: [6, 4.5], D: [1.5, 0], E: [4, 1], F: [7.5, 2.5], G: [9, 4.5], H: [11, 3] };
+      towns = [];
+      for (const name in spots) {
+        const [gx, gy] = spots[name];
+        towns.push({ name: name, x: 50 + gx * SCALE, y: 325 - gy * SCALE });   // grid units -> pixels
+      }
+      roads = [
+        { a: "A", b: "B", length: 2 },   { a: "A", b: "D", length: 2.5 }, { a: "B", b: "C", length: 3.4 },
+        { a: "B", b: "E", length: 2.2 }, { a: "C", b: "E", length: 4 },   { a: "C", b: "F", length: 2.5 },
+        { a: "C", b: "G", length: 3 },   { a: "D", b: "E", length: 2.7 }, { a: "E", b: "F", length: 3.8 },
+        { a: "F", b: "H", length: 3.5 }, { a: "G", b: "H", length: 2.5 }
+      ];
+      selected = null;
+      infoTown = "A";
+      best = findBestSpot();
+      draw();
+    });
+
+    document.getElementById("randomBtn").addEventListener("click", () => {
+      randomMap(8);
+      selected = null;
+      infoTown = "A";
+      best = findBestSpot();
+      draw();
+    });
+
+    document.getElementById("findBtn").addEventListener("click", () => {
+      best = findBestSpot();
+      draw();
+    });
+
+    document.getElementById("kSlider").addEventListener("input", (event) => {
+      k = parseFloat(event.target.value);
+      document.getElementById("kValue").textContent = k.toFixed(1);
+      update();
+    });
+
+    draw();
+  </script>
+</body>
+</html>
