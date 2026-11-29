@@ -1,34 +1,34 @@
-# Optimal Placement on a Weighted Graph
+# Graph Placement
 
-**Where should you build one ambulance station so it can reach every town in a region?**
-This project answers that for a small road network, and shows how the answer changes depending on what you mean by "best".
+Graph Placement finds the most central point of a weighted graph. You give it a set of nodes, the edges between them and a weight on every edge, choose how much the farthest nodes should matter, and it finds the point P that is best connected to the whole graph.
 
-## The problem in plain words
-- **The map:** 8 towns (A to H) connected by 11 roads, each with a length (think kilometres). In maths this is a *weighted graph*: towns are *nodes*, roads are *edges*, lengths are *weights*.
-- **The station:** we place one facility, called **P**. It can go in a town or anywhere along a road.
-- **Travel:** from P to each town, the ambulance takes the shortest route along the roads. These routes are found with *Dijkstra's algorithm*.
-- **What counts as "best"?** Two sensible goals pull in different directions:
-  - keep the **total** travel to all towns as small as possible, or
-  - make sure **no town is left too far away**, even if the total gets a bit bigger.
+The weights can stand for anything that adds up along a path, such as distance, time, cost or delay. That means the same tool works for a road map, a computer network, a delivery system or a network of people. The app draws the graph as towns and roads, but they can represent any nodes and edges.
 
-## The score, and the dial k
-Every possible position for P gets a score:
+[Try it live in your browser](https://andrii-chyrva.github.io/graph-placement/app/)
 
-S = (distance to A)^k + (distance to B)^k + … + (distance to H)^k
+## How it works
 
-The position with the **smallest score** wins. The power **k** works like a dial between the two goals:
-- **k = 1:** every kilometre counts the same, so P simply minimises the total distance.
-- **Bigger k:** long trips are punished much more than short ones, so P moves to protect the towns that are far away.
-- **k → ∞:** only the single longest trip matters.
+The point P does not have to sit on a node. It can also sit anywhere along an edge, part of the way between two nodes. From P to every node the tool takes the cheapest path through the graph, found with Dijkstra's algorithm. In graphs where only the nodes themselves make sense, you can simply compare the scores of the nodes.
 
-**Example:** two possible spots, each 8 km in total from two towns. Spot 1 is 6 km and 2 km away, spot 2 is 4 km and 4 km away.
-- With k = 1 they tie: 6 + 2 = 8 and 4 + 4 = 8.
-- With k = 2 the balanced spot wins: 6² + 2² = 40, but 4² + 4² = 32.
+Every possible position for P gets a score
 
-## The result in one picture
-![Where the optimal point sits as k grows](plot.png)
+S = (cost to node 1)^k + (cost to node 2)^k + … + (cost to the last node)^k
 
-For small k, the best spot is exactly **town C**. Once k passes **≈ 4.47**, the far-away towns (especially D) matter enough to pull P off the town and along the road from C towards E. The bigger k gets, the further it moves.
+and the position with the smallest score wins.
+
+The number k decides what "best" means.
+
+1. With k = 1 every unit of cost counts the same, so P keeps the total as small as possible.
+2. With a bigger k large costs count much more than small ones, so P moves towards the nodes that are hardest to reach.
+3. As k grows towards infinity only the single largest cost matters.
+
+A quick example. Two possible positions both have a total cost of 8 to two nodes. The first position costs 6 and 2, the second costs 4 and 4. With k = 1 they tie at 8. With k = 2 the balanced position wins, because 6² + 2² = 40 while 4² + 4² = 32.
+
+## Example result
+
+![How the best position moves as k grows](plot.png)
+
+On the example graph from my essay, with 8 nodes and 11 edges, the best position stays exactly at node C while k is below about 4.47. Above that value the farthest nodes, especially D, pull P off C and along the edge from C towards E, and it keeps moving further as k grows.
 
 ## What the code does
 1. Finds all shortest distances with my own implementation of Dijkstra's algorithm.
