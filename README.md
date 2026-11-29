@@ -28,6 +28,12 @@ Where should you place one facility (say, an ambulance station) on a road networ
 - The code reproduces every hand calculation in my essay, including k_c = 4.468056562 to 9 decimal places. The last Newton residual is smaller than in the essay because the essay rounded at each step.
 - In the essay I chose road CE by reasoning. The code checks all 11 roads for k = 1 to 20 and confirms CE always contains the optimum.
 
+## Interactive app
+Build your own road network and find the best spot yourself: everything is in [`app/`](app/).
+Download `app/index.html` and open it in any browser.
+
+![Graph Placement app](app/screenshot.png)
+
 ## Run it
 Open `graph_placement.ipynb` in Google Colab, then click Runtime → Run all.
 
