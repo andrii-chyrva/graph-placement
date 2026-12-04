@@ -1,5 +1,7 @@
 # Graph Placement
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/andrii-chyrva/graph-placement/blob/main/graph_placement.ipynb)
+
 Graph Placement finds the most central point of a weighted graph. You give it a set of nodes, the edges between them and a weight on every edge, choose how much the farthest nodes should matter, and it finds the point P that is best connected to the whole graph.
 
 The weights can stand for anything that adds up along a path, such as distance, time, cost or delay. That means the same tool works for a edge map, a computer network, a delivery system or a network of people. The app draws the graph as nodes and edges, but they can represent any nodes and edges.
