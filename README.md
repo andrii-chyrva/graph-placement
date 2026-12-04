@@ -2,7 +2,7 @@
 
 Graph Placement finds the most central point of a weighted graph. You give it a set of nodes, the edges between them and a weight on every edge, choose how much the farthest nodes should matter, and it finds the point P that is best connected to the whole graph.
 
-The weights can stand for anything that adds up along a path, such as distance, time, cost or delay. That means the same tool works for a road map, a computer network, a delivery system or a network of people. The app draws the graph as towns and roads, but they can represent any nodes and edges.
+The weights can stand for anything that adds up along a path, such as distance, time, cost or delay. That means the same tool works for a edge map, a computer network, a delivery system or a network of people. The app draws the graph as nodes and edges, but they can represent any nodes and edges.
 
 [Try it live in your browser](https://andrii-chyrva.github.io/graph-placement/app/)
 
@@ -32,25 +32,25 @@ On the example graph from my essay, with 8 nodes and 11 edges, the best position
 
 ## What the code does
 1. Finds all shortest distances with my own implementation of Dijkstra's algorithm.
-2. Scores every town and every point along a road.
-3. Finds the critical value k_c where the best position starts to leave town C, using Newton's method.
+2. Scores every node and every point along a edge.
+3. Finds the critical value k_c where the best position starts to leave node C, using Newton's method.
 4. Plots how the best position moves as k grows from 1 to 20.
-5. Checks all 11 roads to confirm which one contains the optimum.
+5. Checks all 11 edges to confirm which one contains the optimum.
 
 ## Results
 | k | Best position |
 |---|---|
-| below 4.468 | exactly at town C |
+| below 4.468 | exactly at node C |
 | 4.468 (k_c) | starts moving from C towards E |
-| 5 | on road CE, 0.081 from C |
-| 10 | on road CE, 0.388 from C |
-| 20 | on road CE, 0.512 from C |
+| 5 | on edge CE, 0.081 from C |
+| 10 | on edge CE, 0.388 from C |
+| 20 | on edge CE, 0.512 from C |
 
 - The code reproduces every hand calculation in my essay, including k_c = 4.468056562 to 9 decimal places. The last Newton residual is smaller than in the essay because the essay rounded at each step.
-- In the essay I chose road CE by reasoning. The code checks all 11 roads for k = 1 to 20 and confirms CE always contains the optimum.
+- In the essay I chose edge CE by reasoning. The code checks all 11 edges for k = 1 to 20 and confirms CE always contains the optimum.
 
 ## Interactive app
-Build your own road network and find the best spot yourself: everything is in [`app/`](app/).
+Build your own edge network and find the best spot yourself: everything is in [`app/`](app/).
 **Try it at:** https://andrii-chyrva.github.io/graph-placement/app/
 
 ![Graph Placement app](app/screenshot.png)
@@ -59,7 +59,7 @@ Build your own road network and find the best spot yourself: everything is in [`
 Open `graph_placement.ipynb` in Google Colab, then click Runtime → Run all.
 
 ## Background
-This started as my IB Mathematics Extended Essay. My original idea was pursuit: how a drone could track and reach a moving target through a road network. Once I started researching it, the maths turned out to be far beyond my level, because as the target is moving, the shortest route is changing. Before starting the essay, my teacher recommended those who were doing the EE in math, to not go too much out of syllabus. So I kept the core of the idea, shortest paths on weighted graphs, and turned it into a problem I could solve fully, which is where to place a fixed point so it serves the whole network best.
+This started as my IB Mathematics Extended Essay. My original idea was pursuit: how a drone could track and reach a moving target through a edge network. Once I started researching it, the maths turned out to be far beyond my level, because as the target is moving, the shortest route is changing. Before starting the essay, my teacher recommended those who were doing the EE in math, to not go too much out of syllabus. So I kept the core of the idea, shortest paths on weighted graphs, and turned it into a problem I could solve fully, which is where to place a fixed point so it serves the whole network best.
 
 ## How it was built
 Python (NumPy, Matplotlib). Written with guidance from an AI assistant. I ran every step myself and checked it against my own hand calculations.
